@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>美術鑑賞カード共有</title>
+
+<style>
+
+body{
+font-family:sans-serif;
+margin:0;
+background:#f3f6fb;
+}
+
+header{
+background:#5b7cfa;
+color:white;
+padding:15px;
+font-size:22px;
+}
+
+.main{
+display:flex;
+gap:20px;
+padding:20px;
+}
+
+.sidebar{
+width:320px;
+background:white;
+padding:15px;
+border-radius:10px;
+}
+
+.cards{
+display:flex;
+flex-wrap:wrap;
+gap:8px;
+}
+
+.card{
+padding:6px 12px;
+border-radius:20px;
+cursor:grab;
+font-size:14px;
+font-weight:bold;
+}
+
+.students{
+flex:1;
+display:grid;
+grid-template-columns:repeat(4,1fr);
+gap:12px;
+}
+
+.student{
+background:white;
+padding:10px;
+border-radius:10px;
+}
+
+.student input{
+width:100%;
+margin-bottom:6px;
+}
+
+.dropzone{
+min-height:90px;
+border:2px dashed #ccc;
+border-radius:6px;
+padding:5px;
+}
+
+.selected{
+border-radius:20px;
+padding:4px 10px;
+font-size:12px;
+display:inline-block;
+margin:3px;
+cursor:pointer;
+}
+
+.summary{
+background:white;
+margin:20px;
+padding:20px;
+border-radius:10px;
+display:flex;
+gap:40px;
+align-items:flex-start;
+}
+
+.legend div{
+margin:4px 0;
+font-size:14px;
+}
+
+.colorbox{
+width:14px;
+height:14px;
+display:inline-block;
+margin-right:6px;
+}
+
+button{
+margin-top:5px;
+padding:6px 10px;
+border:none;
+background:#5b7cfa;
+color:white;
+border-radius:6px;
+cursor:pointer;
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+美術鑑賞カード共有
+</header>
+
+<div class="main">
+
+<div class="sidebar">
+
+<h3>カード</h3>
+<div id="cards" class="cards"></div>
+
+<h3>カード追加</h3>
+
+<input id="cardText" placeholder="カードの言葉">
+<input type="color" id="cardColor" value="#ffd966">
+
+<button onclick="addCard()">追加</button>
+
+</div>
+
+<div class="students" id="students"></div>
+
+</div>
+
+<div class="summary" id="summaryArea">
+
+<div>
+
+<h2>みんなのまとめ</h2>
+
+<div>
+作品タイトル：
+<input id="artTitle" placeholder="作品名">
+</div>
+
+<div id="todayDate"></div>
+
+<button onclick="saveImage()">画像保存</button>
+
+</div>
+
+<canvas id="chart" width="260" height="260"></canvas>
+
+<div id="legend" class="legend"></div>
+
+</div>
+
+<script>
+
+const cardsData=[
+["美しい","#FFD6A5"],
+["楽しい","#FDFFB6"],
+["明るい","#CAFFBF"],
+["柔らかい","#BEE1E6"],
+["硬い","#CDE7FF"],
+["暗い","#CDB4DB"],
+["優しい","#FFC8DD"],
+["力強い","#FFADAD"],
+["静か","#D9ED92"],
+["激しい","#F6BD60"],
+["神秘的","#BDB2FF"],
+["不思議","#A0C4FF"],
+["怖い","#A9DEF9"],
+["かわいい","#FFCFD2"],
+["寂しい","#CDEAC0"],
+["温かい","#FFDAC1"],
+["冷たい","#B5EAD7"],
+["落ち着く","#E2F0CB"],
+["動きがある","#F9C74F"],
+["重い","#D4A373"],
+["軽い","#FAEDCD"],
+["広がり","#90DBF4"],
+["奥行き","#98F5E1"],
+["鮮やか","#FF8FAB"],
+["淡い","#E4C1F9"],
+["面白い","#FDE4CF"],
+["考えさせられる","#C3BEF0"],
+["違和感","#F7CAD0"],
+["好き","#B9FBC0"],
+["苦手","#D3D3D3"]
+]
+
+let dragData=null
+
+function makeCard(text,color){
+
+const el=document.createElement("div")
+el.className="card"
+el.textContent=text
+el.style.background=color
+el.draggable=true
+
+el.dataset.text=text
+el.dataset.color=color
+
+el.addEventListener("dragstart",()=>{
+dragData={text,color}
+})
+
+return el
+
+}
+
+function renderCards(){
+
+const area=document.getElementById("cards")
+area.innerHTML=""
+
+cardsData.forEach(c=>{
+area.appendChild(makeCard(c[0],c[1]))
+})
+
+}
+
+renderCards()
+
+function addCard(){
+
+const text=document.getElementById("cardText").value
+const color=document.getElementById("cardColor").value
+
+if(!text)return
+
+cardsData.push([text,color])
+
+renderCards()
+
+document.getElementById("cardText").value=""
+
+}
+
+const students=document.getElementById("students")
+
+for(let i=1;i<=20;i++){
+
+const s=document.createElement("div")
+
+s.className="student"
+
+s.innerHTML=`
+<input value="生徒${i}">
+<div class="dropzone"></div>
+`
+
+students.appendChild(s)
+
+const zone=s.querySelector(".dropzone")
+
+zone.addEventListener("dragover",e=>e.preventDefault())
+
+zone.addEventListener("drop",e=>{
+
+e.preventDefault()
+
+if(!dragData)return
+
+const card=document.createElement("div")
+
+card.className="selected"
+card.textContent=dragData.text
+card.style.background=dragData.color
+
+card.dataset.text=dragData.text
+card.dataset.color=dragData.color
+
+card.onclick=()=>{
+card.remove()
+updateChart()
+}
+
+zone.appendChild(card)
+
+updateChart()
+
+})
+
+}
+
+let currentCounts={}
+let currentColors={}
+
+function updateChart(){
+
+const counts={}
+const colors={}
+
+document.querySelectorAll(".selected").forEach(c=>{
+
+const t=c.dataset.text
+const col=c.dataset.color
+
+counts[t]=(counts[t]||0)+1
+colors[t]=col
+
+})
+
+currentCounts=counts
+currentColors=colors
+
+drawPie(counts,colors)
+
+}
+
+function drawPie(data,colors){
+
+const canvas=document.getElementById("chart")
+const ctx=canvas.getContext("2d")
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+const total=Object.values(data).reduce((a,b)=>a+b,0)
+
+let start=0
+
+Object.entries(data).forEach(([word,count])=>{
+
+const slice=(count/total)*Math.PI*2
+
+ctx.beginPath()
+ctx.moveTo(130,130)
+ctx.fillStyle=colors[word]
+ctx.arc(130,130,110,start,start+slice)
+ctx.fill()
+
+start+=slice
+
+})
+
+const legend=document.getElementById("legend")
+legend.innerHTML=""
+
+Object.entries(data)
+.sort((a,b)=>b[1]-a[1])
+.forEach(([word,count])=>{
+
+const row=document.createElement("div")
+
+row.innerHTML=
+`<span class="colorbox" style="background:${colors[word]}"></span>${word} : ${count}`
+
+legend.appendChild(row)
+
+})
+
+}
+
+// 日付
+function setToday(){
+
+const t=new Date()
+
+const y=t.getFullYear()
+const m=(t.getMonth()+1).toString().padStart(2,"0")
+const d=t.getDate().toString().padStart(2,"0")
+
+document.getElementById("todayDate").innerText=`日付 ${y}/${m}/${d}`
+
+}
+
+setToday()
+
+
+// 画像保存
+function saveImage(){
+
+const canvas=document.createElement("canvas")
+const ctx=canvas.getContext("2d")
+
+canvas.width=600
+canvas.height=500
+
+ctx.fillStyle="white"
+ctx.fillRect(0,0,600,500)
+
+ctx.fillStyle="black"
+ctx.font="20px sans-serif"
+ctx.fillText("みんなのまとめ",20,30)
+
+const title=document.getElementById("artTitle").value || "作品"
+
+ctx.font="16px sans-serif"
+ctx.fillText("作品："+title,20,60)
+
+const date=document.getElementById("todayDate").innerText
+ctx.fillText(date,20,85)
+
+const chart=document.getElementById("chart")
+ctx.drawImage(chart,20,110)
+
+let y=120
+
+ctx.font="14px sans-serif"
+
+Object.entries(currentCounts).forEach(([word,count])=>{
+
+ctx.fillStyle=currentColors[word]
+ctx.fillRect(300,y-10,10,10)
+
+ctx.fillStyle="black"
+ctx.fillText(word+" : "+count,320,y)
+
+y+=22
+
+})
+
+const link=document.createElement("a")
+
+const t=new Date()
+const yy=t.getFullYear()
+const mm=(t.getMonth()+1).toString().padStart(2,"0")
+const dd=t.getDate().toString().padStart(2,"0")
+
+let safeTitle=title.replace(/[\\/:*?"<>|]/g,'')
+
+link.download=`${yy}-${mm}-${dd}_${safeTitle}.png`
+
+link.href=canvas.toDataURL()
+
+link.click()
+
+}
+
+</script>
+
+</body>
+</html>
